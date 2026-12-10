@@ -1,0 +1,69 @@
+# Sealed build: upstream Commons Collections 3.2.2 has no GitHub Actions CI.
+# Builds the release jar + tests jar with Maven (pom.xml, commons-parent 39) and
+# runs the project's own surefire suite (TestAllPackages), compiling and testing
+# on JDK 7 via commons-parent's java-1.7 profile, as the 3.2.2 release did
+# (Build-Jdk 1.7.0_79, target 1.3).
+name: seal-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: "Optional surefire -Dtest selector; empty runs the full suite"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 8 (runs Maven)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: maven
+
+      - name: Cache Zulu 7 and Maven 3.3.9
+        id: tools-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/zulu7
+            ~/apache-maven-3.3.9
+          key: zulu7.56.0.11-maven3.3.9-v1
+
+      - name: Install Zulu 7 (javac/surefire JDK) and Maven 3.3.9
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/zulu7
+          curl -fsSL https://cdn.azul.com/zulu/bin/zulu7.56.0.11-ca-jdk7.0.352-linux_x64.tar.gz \
+            | tar -xz -C ~/zulu7 --strip-components=1
+          curl -fsSL https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.3.9/apache-maven-3.3.9-bin.tar.gz \
+            | tar -xz -C ~
+
+      - name: Build and test
+        env:
+          TEST_FILTER: ${{ inputs.test-filter }}
+        run: |
+          export PATH="$HOME/apache-maven-3.3.9/bin:$PATH"
+          ~/zulu7/bin/java -version
+          mvn -v
+          if [ -n "$TEST_FILTER" ]; then
+            mvn -B -e -Pjava-1.7 -DJAVA_1_7_HOME="$HOME/zulu7" \
+              -Dtest="$TEST_FILTER" -DfailIfNoTests=false clean package jar:test-jar
+          else
+            mvn -B -e -Pjava-1.7 -DJAVA_1_7_HOME="$HOME/zulu7" clean package jar:test-jar
+          fi
+
+      - name: Upload jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: commons-collections-jars
+          path: |
+            target/commons-collections-3.2.2.jar
+            target/commons-collections-3.2.2-tests.jar
+          if-no-files-found: error
