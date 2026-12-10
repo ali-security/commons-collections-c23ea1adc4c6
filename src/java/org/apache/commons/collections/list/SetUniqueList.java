@@ -147,10 +147,13 @@ public class SetUniqueList extends AbstractSerializableListDecorator {
      * @param object  the object to add
      */
     public void add(int index, Object object) {
+        if (index < 0 || index > size()) {
+            throw new IndexOutOfBoundsException("Index: " + index + ", Size: " + size());
+        }
         // adds element if it is not contained already
         if (set.contains(object) == false) {
-            super.add(index, object);
             set.add(object);
+            super.add(index, object);
         }
     }
 
@@ -183,6 +186,9 @@ public class SetUniqueList extends AbstractSerializableListDecorator {
      * @return true if this collection changed
      */
     public boolean addAll(int index, Collection coll) {
+        if (index < 0 || index > size()) {
+            throw new IndexOutOfBoundsException("Index: " + index + ", Size: " + size());
+        }
         // gets initial size
         final int sizeBefore = size();
 
@@ -367,8 +373,8 @@ public class SetUniqueList extends AbstractSerializableListDecorator {
 
         public void add(Object object) {
             if (set.contains(object) == false) {
-                super.add(object);
                 set.add(object);
+                super.add(object);
             }
         }
         
